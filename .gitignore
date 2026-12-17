@@ -1,0 +1,22 @@
+# Local binaries, archives and test output
+/dist/
+/yoone
+/desktop/desktop
+/desktop/yoone-desktop
+*.test
+coverage.out
+*.prof
+
+# Private device state and incomplete transfers
+identity.key
+.key-*
+*.part
+.env
+.env.*
+
+# Local workspace and editor settings
+go.work
+go.work.sum
+.DS_Store
+.idea/
+.vscode/
