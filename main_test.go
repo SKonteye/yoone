@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -25,9 +27,21 @@ func TestTerminal(t *testing.T) {
 	if strings.Contains(clean("abc\x1b[H\nfoo"), "\x1b") {
 		t.Fatal("ANSI injection")
 	}
-	for _, s := range []string{`/tmp/hello\ there`, `"/tmp/hello there"`, `'/tmp/hello there'`} {
+	for _, s := range []string{`"/tmp/hello there"`, `'/tmp/hello there'`} {
 		if pathFrom(s) != "/tmp/hello there" {
 			t.Fatal(s)
 		}
+	}
+	if filepath.Separator == '/' && pathFrom(`/tmp/hello\ there`) != "/tmp/hello there" {
+		t.Fatal("escaped space")
+	}
+}
+
+func TestHomePath(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	if got := pathFrom("~" + string(os.PathSeparator) + "report.pdf"); got != filepath.Join(home, "report.pdf") {
+		t.Fatal(got)
 	}
 }

@@ -97,7 +97,7 @@ func (u *window) choose(uri fyne.URI) {
 		dialog.ShowError(errors.New("choose a local file"), u.w)
 		return
 	}
-	path := uri.Path()
+	path := filepath.FromSlash(uri.Path())
 	info, err := os.Stat(path)
 	if err == nil && !info.Mode().IsRegular() {
 		err = errors.New("choose a single regular file")
@@ -265,6 +265,21 @@ func (u *window) refresh() {
 	}
 }
 
+func inboxURL(path string) *url.URL {
+	p := filepath.ToSlash(path)
+	u := &url.URL{Scheme: "file", Path: p}
+	if filepath.VolumeName(path) != "" {
+		if strings.HasPrefix(p, "//") {
+			// A UNC path uses the server as the URL authority.
+			host, share, _ := strings.Cut(p[2:], "/")
+			u.Host, u.Path = host, "/"+share
+		} else {
+			u.Path = "/" + p // file:///C:/...
+		}
+	}
+	return u
+}
+
 func (u *window) content(a fyne.App) fyne.CanvasObject {
 	n := u.node
 	u.people = container.NewVBox()
@@ -298,7 +313,7 @@ func (u *window) content(a fyne.App) fyne.CanvasObject {
 	split := container.NewHSplit(pad(6, left), pad(6, right))
 	split.Offset = 0.35
 	inbox := widget.NewButtonWithIcon("Open inbox", theme.FolderOpenIcon(), func() {
-		if err := a.OpenURL(&url.URL{Scheme: "file", Path: filepath.ToSlash(n.Inbox)}); err != nil {
+		if err := a.OpenURL(inboxURL(n.Inbox)); err != nil {
 			dialog.ShowError(err, u.w)
 		}
 	})
@@ -312,14 +327,23 @@ func (u *window) content(a fyne.App) fyne.CanvasObject {
 
 func main() {
 	cfg := yoone.Flags()
-	n, err := yoone.Start(cfg)
-	if err != nil {
-		log.Fatal(err)
-	}
-	defer n.Close()
 	a := app.NewWithID("app.yoone.transfer")
 	a.Settings().SetTheme(palette{theme.LightTheme()})
 	w := a.NewWindow("Yoone")
+	n, err := yoone.Start(cfg)
+	if err != nil {
+		// Windows GUI builds have no console for startup errors.
+		log.Print(err)
+		w.SetContent(pad(16, container.NewVBox(
+			title("Yoone couldn't start", 20, ink),
+			label(err.Error()),
+			action("Close", w.Close),
+		)))
+		w.Resize(fyne.NewSize(480, 200))
+		w.ShowAndRun()
+		return
+	}
+	defer n.Close()
 	u := &window{node: n, w: w}
 	w.SetContent(u.content(a))
 	w.Resize(fyne.NewSize(910, 680))

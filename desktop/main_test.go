@@ -18,7 +18,7 @@ func TestSendRequiresFileAndOnlinePeer(t *testing.T) {
 	defer w.Close()
 	u := window{node: &yoone.Node{Self: yoone.Peer{Name: "Mac", ID: strings.Repeat("a", 64)}}, w: w}
 	w.SetContent(u.content(a))
-	path := filepath.Join(t.TempDir(), "hello world.txt")
+	path := filepath.Join(t.TempDir(), "étude #2.txt")
 	if err := os.WriteFile(path, []byte("Hello"), 0600); err != nil {
 		t.Fatal(err)
 	}

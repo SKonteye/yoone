@@ -3,6 +3,7 @@
 /yoone
 /desktop/desktop
 /desktop/yoone-desktop
+*.exe
 *.test
 coverage.out
 *.prof

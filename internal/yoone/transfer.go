@@ -11,6 +11,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -28,7 +29,20 @@ type offer struct {
 }
 
 func safeName(name string) bool {
-	return printable(name, 240) && name != "." && name != ".." && !strings.ContainsAny(name, "/\\:") && !strings.HasPrefix(name, ".yoone-")
+	if !printable(name, 240) || name == "." || name == ".." || strings.ContainsAny(name, "/\\:") || strings.HasPrefix(name, ".yoone-") {
+		return false
+	}
+	if runtime.GOOS == "windows" {
+		// Check the stem separately since Windows versions differ on whether
+		// an extension makes a reserved device name usable (e.g. NUL.txt).
+		stem, _, _ := strings.Cut(name, ".")
+		if stem != "" && !filepath.IsLocal(strings.TrimRight(stem, " ")) {
+			return false
+		}
+		return !strings.ContainsAny(name, `<>"|?*`) && !strings.HasSuffix(name, ".") &&
+			!strings.HasPrefix(strings.ToLower(name), ".yoone-")
+	}
+	return true
 }
 
 // Each connection carries one bidirectional stream. The size-prefixed JSON

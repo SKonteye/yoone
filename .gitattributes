@@ -1,0 +1,5 @@
+# Keep Go's formatting and module checks reproducible with core.autocrlf.
+*.go text eol=lf
+go.mod text eol=lf
+go.sum text eol=lf
+Makefile text eol=lf

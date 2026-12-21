@@ -1,4 +1,4 @@
-// Yoone's terminal UI runs on macOS and Linux without a desktop session.
+// Yoone's terminal UI runs on macOS, Linux and Windows.
 package main
 
 import (
@@ -17,7 +17,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/lodjim/yoone/internal/yoone"
-	"golang.org/x/sys/unix"
 )
 
 func main() {
@@ -71,10 +70,10 @@ func pathFrom(s string) string {
 	s = strings.TrimSpace(s)
 	if len(s) >= 2 && (s[0] == '\'' || s[0] == '"') && s[0] == s[len(s)-1] {
 		s = s[1 : len(s)-1]
-	} else {
+	} else if filepath.Separator != '\\' {
 		s = strings.ReplaceAll(s, "\\ ", " ")
 	}
-	if strings.HasPrefix(s, "~/") {
+	if len(s) >= 2 && s[0] == '~' && os.IsPathSeparator(s[1]) {
 		if home, err := os.UserHomeDir(); err == nil {
 			s = filepath.Join(home, s[2:])
 		}
@@ -196,21 +195,12 @@ func (d *dashboard) render(w, h int) string {
 }
 
 func (d *dashboard) run(ctx context.Context) {
-	fd := int(os.Stdin.Fd())
-	term, err := unix.IoctlGetTermios(fd, getTerm)
+	restore, err := setupTerminal()
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Open Yoone in an interactive terminal.")
+		fmt.Fprintln(os.Stderr, "Open Yoone in an interactive terminal:", err)
 		return
 	}
-	mode := *term
-	mode.Lflag &^= unix.ICANON | unix.ECHO
-	mode.Cc[unix.VMIN] = 1
-	mode.Cc[unix.VTIME] = 0
-	if err = unix.IoctlSetTermios(fd, setTerm, &mode); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		return
-	}
-	defer unix.IoctlSetTermios(fd, setTerm, term)
+	defer restore()
 	fmt.Print("\x1b[?1049h\x1b[?7l")
 	defer fmt.Print("\x1b[0m\x1b[?7h\x1b[?1049l")
 	keys := make(chan rune, 128)
@@ -234,11 +224,8 @@ func (d *dashboard) run(ctx context.Context) {
 	var last string
 	escape := false
 	for {
-		width, height := 80, 24
-		if size, err := unix.IoctlGetWinsize(fd, unix.TIOCGWINSZ); err == nil {
-			width, height = max(12, int(size.Col)), int(size.Row)
-		}
-		screen := d.render(width, height)
+		width, height := terminalSize()
+		screen := d.render(max(12, width), height)
 		if screen != last {
 			fmt.Print("\x1b[H" + screen + "\x1b[J")
 			last = screen
